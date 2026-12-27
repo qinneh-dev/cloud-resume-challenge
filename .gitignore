@@ -1,17 +1,22 @@
+# Terraform
+.terraform/
 *.tfstate
 *.tfstate.*
-*.tfvars
-.terraform/
-**/.terraform/
+*.tfplan
+infrastructure/lambda_function.zip
+
+# Secrets
 *.pem
 *.key
-*.zip
-lambda_function.zip
+.env
+
+# Build output and caches
+dist/
 __pycache__/
-*.pyc
 .pytest_cache/
-**/.pytest_cache/
-.coverage
+.ruff_cache/
+.venv/
+
+# Editors and macOS
 .DS_Store
 .vscode/
-*.swp
