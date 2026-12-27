@@ -8,7 +8,9 @@ My resume site, live at [omaralqinneh.me](https://omaralqinneh.me). It's a stati
 
 ## How it works
 
-![Architecture: visitors reach CloudFront through Route 53. CloudFront serves pages from S3 and sends visit counts to API Gateway, Lambda and DynamoDB. GitHub Actions deploys with Terraform.](docs/architecture.svg)
+![Architecture diagram with two paths. A visitor goes through Route 53 and CloudFront to S3 for the page, and through API Gateway and Lambda to DynamoDB for the visit count. GitHub Actions signs in as an IAM role, and Terraform uses it to update the resume site.](docs/architecture.svg)
+
+The white arrows show a visit. The blue arrows show a deploy.
 
 A visit goes like this:
 
@@ -16,6 +18,13 @@ A visit goes like this:
 2. CloudFront serves the page from an S3 bucket that only this distribution can read.
 3. The page sends a `POST` to `/api/visitors`. CloudFront passes it to API Gateway, which runs the Lambda.
 4. The Lambda adds one to the total in DynamoDB and returns it. If anything fails, the page hides the counter and still works.
+
+A deploy goes like this:
+
+1. I merge a change into `main`. GitHub Actions tests it and scans the Terraform code.
+2. GitHub proves to AWS which repository and branch it is running for. AWS answers with a login that lasts an hour. No key is stored anywhere.
+3. That login is an IAM role, which is a list of what the holder may do. This one can only change the resume site.
+4. Terraform uses the role to update everything in the "Resume site" box, then the pipeline uploads the pages to S3 and tests the live site.
 
 ## Choices I made
 
