@@ -4,19 +4,11 @@ My resume site, live at [omaralqinneh.me](https://omaralqinneh.me). It's a stati
 
 [![Pipeline](https://github.com/qinneh-dev/cloud-resume-challenge/actions/workflows/pipeline.yml/badge.svg)](https://github.com/qinneh-dev/cloud-resume-challenge/actions/workflows/pipeline.yml)
 
+[![The resume site](docs/site.png)](https://omaralqinneh.me)
+
 ## How it works
 
-```mermaid
-flowchart LR
-    visitor([Visitor]) --> dns[Route 53] --> cdn[CloudFront + certificate]
-    cdn -->|pages| s3[(S3, private)]
-    cdn -->|/api/visitors| api[API Gateway] --> fn[Lambda] --> db[(DynamoDB)]
-    fn -.-> cw[CloudWatch alarms] -.-> sns[SNS] -.-> me([Email to me])
-
-    push([Push to main]) --> gha[GitHub Actions] -->|short-lived login, OIDC| role[IAM deploy role]
-    role -->|Terraform apply| cdn
-    role -->|upload| s3
-```
+![Architecture: visitors reach CloudFront through Route 53. CloudFront serves pages from S3 and sends visit counts to API Gateway, Lambda and DynamoDB. GitHub Actions deploys with Terraform.](docs/architecture.svg)
 
 A visit goes like this:
 
@@ -62,7 +54,32 @@ A visit goes like this:
 
 Any new Checkov finding stops the pipeline. The checks I skip are listed with reasons in [.checkov.yaml](.checkov.yaml).
 
-The last step opens the live page, the PDF, the redirects and a missing page, then counts one visit. So each deploy adds one to the total.
+The last step opens the live page, the PDF, the redirects and a missing page, then counts one visit. So each deploy adds one to the total. This is what it prints:
+
+```text
+ok    home page
+ok    PDF resume
+ok    font
+ok    missing page
+ok    HTTP to HTTPS
+ok    www to bare
+ok    security headers
+ok    visitor counter
+```
+
+You can open any run in the [Actions tab](https://github.com/qinneh-dev/cloud-resume-challenge/actions/workflows/pipeline.yml).
+
+## What went wrong and what I learned
+
+**My Terraform state was public.** I kept it in the website bucket, and CloudFront was allowed to read everything in that bucket. Anyone who guessed the address could download it. A private bucket isn't private if something public can read all of it. State now has its own bucket.
+
+**The pipeline could have deleted the server it ran on.** The runner was an EC2 server managed by the same Terraform it was running. It always asked for the newest Ubuntu image, so a new image could make Terraform replace the server in the middle of a deploy. A pipeline shouldn't run on something it manages, so I moved to GitHub's runners.
+
+**Changes made by hand got lost.** When I backed up the old server, its Grafana and Prometheus setup didn't match this repository. I had fixed things on the server and never committed them. If it isn't in Git, I can't rebuild it.
+
+**Moving to a new AWS account was harder than it should have been.** The bucket name, the CloudFront ID and the API address were written into the code. They're now settings or looked up during the deploy, and one template prepares a new account.
+
+**Least privilege takes a few tries.** The first deploy to the new account stopped at the last step because the role couldn't tag the API stage. The fix was one permission and its opposite, not a wider role.
 
 ## Project structure
 
@@ -77,6 +94,7 @@ infrastructure/          Terraform for the site
   site.auto.tfvars       Settings: domain, Region, email, starting count
 backend/                 Lambda function and its tests
 website/                 The page
+docs/                    Pictures for this README
 scripts/                 Site build and live checks
 .github/workflows/       The pipeline
 ```
