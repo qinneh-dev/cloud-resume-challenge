@@ -2,175 +2,117 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Omar Al-Qinneh | Cloud Engineering & Solutions Architecture</title>
-  
-  <meta name="description" content="Portfolio of Omar Al-Qinneh - Computer Engineering student specializing in Cloud Infrastructure, DevOps automation, and AWS Well-Architected systems.">
-
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Omar Al-Qinneh | AWS and cloud engineering</title>
+  <meta name="description" content="Omar Al-Qinneh, AWS Certified Solutions Architect Associate and computer engineering student in Amman. Cloud projects built with Terraform, Kubernetes and GitHub Actions.">
+  <link rel="canonical" href="https://{{DOMAIN}}/">
+  <meta name="theme-color" content="#090807">
+  <meta property="og:type" content="profile">
+  <meta property="og:title" content="Omar Al-Qinneh">
+  <meta property="og:description" content="Computer engineering student in Amman. AWS Certified Solutions Architect Associate.">
+  <meta property="og:url" content="https://{{DOMAIN}}/">
+  <meta property="og:image" content="https://{{DOMAIN}}/assets/omar.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23090807'/%3E%3Ccircle cx='16' cy='16' r='7.5' fill='none' stroke='%23f4f1ea' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script src="script.js" defer></script>
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
 
-  <div class="page-shell">
-    <div class="ambient ambient-one"></div>
-    <div class="ambient ambient-two"></div>
+  <div class="page">
+    <header class="hero">
+      <img class="photo" src="assets/omar.webp" width="400" height="400" alt="Omar Al-Qinneh">
+      <div>
+        <h1>Omar Al-Qinneh</h1>
+        <p class="role">AWS Certified Solutions Architect Associate</p>
+        <p class="where">Computer engineering student in Amman, Jordan</p>
+      </div>
+      <p class="summary">I build AWS infrastructure with Terraform, run apps on Kubernetes and ship changes through automated pipelines. I'm looking for cloud internships and full-time roles in Jordan and Saudi Arabia.</p>
+      <nav class="links" aria-label="Contact and profiles">
+        <a href="mailto:qinneh.dev@gmail.com">qinneh.dev@gmail.com</a>
+        <a href="https://www.linkedin.com/in/omar-alqinneh/">LinkedIn<span class="print">: linkedin.com/in/omar-alqinneh</span></a>
+        <a href="https://github.com/qinneh-dev">GitHub<span class="print">: github.com/qinneh-dev</span></a>
+        <a class="screen" href="https://builder.aws.com/community/@omaralqinneh?tab=badges">AWS Builder Center</a>
+        <a class="pdf" href="omar-al-qinneh-resume.pdf">Resume (PDF)</a>
+      </nav>
+    </header>
 
-    <main class="resume-card" id="main-content">
-      
-      <!-- Profile Header -->
-      <header class="hero">
-        <div class="hero-top">
-          <img class="avatar" src="assets/pfp.png" alt="Omar Al-Qinneh">
+    <main id="main">
+      <section aria-labelledby="projects">
+        <h2 id="projects">Projects</h2>
+        <div class="body">
+          <article>
+            <h3>Personal cloud platform</h3>
+            <p>A private cloud on one AWS server that runs my VPN, ad-blocking DNS, password manager and phone alerts. If AWS takes the server away, a new one starts by itself, reattaches the data and restores every app from GitHub.</p>
+            <dl class="facts">
+              <div><dt>AWS</dt><dd>EC2 Spot, Auto Scaling, EBS, VPC, Route 53, S3, IAM, Systems Manager, Lambda, SNS, Budgets</dd></div>
+              <div><dt>Tools</dt><dd>Terraform, Ansible, Kubernetes (K3s), Argo CD, GitHub Actions, Grafana, WireGuard</dd></div>
+              <div><dt>Skills</dt><dd>Disaster recovery, GitOps, keyless deployment with OIDC, network security, cost control</dd></div>
+            </dl>
+          </article>
 
-          <div class="hero-copy">
-            <h1>Omar Al-Qinneh</h1>
-            <p class="headline">Cloud Engineer &amp; Aspiring Solutions Architect</p>
-            <p class="subheadline">
-              B.S. Computer Engineering — Princess Sumaya University for Technology (Expected Graduation: June 2029)
-            </p>
-          </div>
+          <article>
+            <h3>Cloud Resume Challenge</h3>
+            <p><span class="screen">The site you're reading.</span><span class="print">My resume site, live at {{DOMAIN}}.</span> CloudFront serves the pages from S3, and a serverless API counts each visit. The AWS setup is written in code, and a pipeline scans, tests and deploys every change without storing any AWS keys.</p>
+            <p class="meta screen" data-visits hidden>The visit counter is in the footer. Refresh the page and it goes up by one.</p>
+            <dl class="facts">
+              <div><dt>AWS</dt><dd>CloudFront, S3, Route 53, Certificate Manager, API Gateway, Lambda, DynamoDB, CloudWatch, SNS, IAM, CloudFormation</dd></div>
+              <div><dt>Tools</dt><dd>Terraform, GitHub Actions, Python, pytest, Checkov</dd></div>
+              <div><dt>Skills</dt><dd>Serverless design, infrastructure as code, keyless CI/CD with OIDC, least-privilege access, automated testing, monitoring</dd></div>
+              <div><dt>Code</dt><dd><a href="https://github.com/qinneh-dev/cloud-resume-challenge">github.com/qinneh-dev/cloud-resume-challenge</a></dd></div>
+            </dl>
+          </article>
         </div>
-
-        <p class="lead-summary">
-          Computer Engineering student specializing in cloud infrastructure design, DevOps automation, and systems architecture. Focused on evaluating technical trade-offs, optimizing cloud spend (FinOps), and building secure, high-availability environments aligned with the AWS Well-Architected Framework using Terraform, Docker, and Linux.
-        </p>
-
-        <ul class="meta-row">
-          <li class="meta-item">
-            <strong class="meta-label">Focus</strong>
-            <span class="meta-value">Solutions Architecture &amp; DevOps</span>
-          </li>
-          <li class="meta-item">
-            <strong class="meta-label">Location</strong>
-            <span class="meta-value">Amman, Jordan</span>
-          </li>
-          <li class="meta-item">
-            <strong class="meta-label">Languages</strong>
-            <span class="meta-value">Arabic &amp; English</span>
-          </li>
-        </ul>
-      </header>
-
-      <!-- Main Content Grid -->
-      <section class="content-grid">
-        
-        <!-- Skills -->
-        <section class="section-block">
-          <h2>Skills &amp; Competencies</h2>
-          <div class="skills-grid">
-            <div class="skill-group">
-              <strong class="group-title">Solutions Architecture &amp; Strategy</strong>
-              <p class="group-items">AWS Well-Architected Framework, Cost Optimization (FinOps), Zero-Trust Security, High Availability, Disaster Recovery, System Design</p>
-            </div>
-            <div class="skill-group">
-              <strong class="group-title">Cloud &amp; DevOps Engineering</strong>
-              <p class="group-items">AWS, Terraform (IaC), Docker, Kubernetes (K3s), Ansible, Linux, GitHub Actions (CI/CD), Prometheus, Grafana</p>
-            </div>
-            <div class="skill-group">
-              <strong class="group-title">Languages &amp; Automation</strong>
-              <p class="group-items">Python, C++, Bash, YAML, Git, Pytest, REST &amp; HTTP APIs, SQL &amp; NoSQL (DynamoDB)</p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Certifications -->
-        <section class="section-block">
-          <h2>Certifications</h2>
-          <ul class="cert-list">
-            <li>
-              <strong>AWS Certified Cloud Practitioner</strong>
-              <span>Amazon Web Services</span>
-            </li>
-            <li>
-              <strong>Red Hat System Administration I (RH124)</strong>
-              <span>Red Hat</span>
-            </li>
-            <li>
-              <strong>IELTS Academic (Band 8.0)</strong>
-              <span>British Council</span>
-            </li>
-            <li>
-              <strong>Artificial Intelligence Fundamentals</strong>
-              <span>Udacity</span>
-            </li>
-          </ul>
-        </section>
-
-        <!-- Featured Projects -->
-        <section class="section-block section-block-wide">
-          <h2>Architectural Projects</h2>
-          <div class="project-list">
-            
-            <!-- Cloud Resume Challenge -->
-            <article>
-              <h3>The Cloud Resume Challenge <span class="project-tag">Active</span></h3>
-              <p class="body-text">
-                A full-stack, multi-region web application and automated DevSecOps pipeline architected from the ground up to run 100% within the AWS Free Tier ($0/month operational footprint), demonstrating cost-conscious cloud-native infrastructure design.
-              </p>
-              
-              <ul class="project-highlights">
-                <li><strong>Serverless &amp; Zero-Cost Backend:</strong> Routed traffic via an AWS HTTP API Gateway to a Python 3.10 Lambda function running on ARM64 Graviton2 compute, utilizing atomic DynamoDB expressions to handle high-concurrency visitor counting without incurring database read/write capacity charges.</li>
-                <li><strong>IaC &amp; Zero-Trust Edge:</strong> Provisioned all multi-region AWS infrastructure declaratively using Terraform. Sealed the static S3 frontend against public internet exposure, serving traffic securely through an Amazon CloudFront distribution with Origin Access Control (OAC).</li>
-                <li><strong>CI/CD &amp; Orchestration:</strong> Automated continuous deployments via GitHub Actions using a self-hosted EC2 runner configured automatically with Ansible playbooks within Free Tier compute limits. Backend services are containerized with Docker and orchestrated locally using K3s Kubernetes manifests.</li>
-              </ul>
-            </article>
-
-            <!-- Krooka Prototype -->
-            <article>
-              <h3>Krooka <span class="project-tag">Prototype</span></h3>
-              <p class="body-text">
-                Developed for the Crown Prince Award as an architectural prototype for a localized civic traffic accident reporting platform similar to regional automated systems. Engineered the core workflow integrating third-party geolocation tracking APIs, real-time ETA calculations, and decoupled backend state management.
-              </p>
-            </article>
-
-            <!-- SimMate Prototype  -->
-            <article>
-              <h3>SimMate <span class="project-tag">Prototype</span></h3>
-              <p class="body-text">
-                A custom Microsoft Flight Simulator (MSFS) hardware and interface addon engineered specifically for the Fenix A320. Built using Flutter and C++ with the MSFS SDK to replace physical overhead, MCDU, autopilot (AP), radio, and transponder (XPDR) panels by processing low-level avionic data streams and real-time event accumulators.
-              </p>
-            </article>
-            
-          </div>
-        </section>
-
-        <!-- Leadership -->
-        <section class="section-block">
-          <h2>Leadership &amp; Community</h2>
-          <p class="body-text">
-            Focused on technical leadership and student empowerment, applying for community roles including AWS Student Builder Group Leader and GitHub Campus Expert to mentor peers in cloud infrastructure and modern software design.
-          </p>
-        </section>
-
-        <!-- Links -->
-        <section class="section-block">
-          <h2>Links</h2>
-          <div class="link-row">
-            <a href="https://www.linkedin.com/in/omar-alqinneh/" target="_blank" rel="noreferrer">LinkedIn</a>
-            <a href="https://github.com/qinneh-dev" target="_blank" rel="noreferrer">GitHub</a>
-            <a href="mailto:qinneh.dev@gmail.com">Email</a>
-          </div>
-        </section>
-
       </section>
 
-      <!--  Centered Footer -->
-      <footer class="site-footer">
-        <div class="counter-badge">
-          <span class="status-dot"></span>
-          <span class="counter-label">Live System Views:</span>
-          <span id="visitor-count" class="counter-number">--</span>
+      <section aria-labelledby="certs">
+        <h2 id="certs">Certifications</h2>
+        <div class="body">
+          <dl class="rows">
+            <div><dt>AWS Certified Solutions Architect Associate</dt><dd>Nov 2026</dd></div>
+            <div><dt>AWS Certified Cloud Practitioner</dt><dd>Jul 2026</dd></div>
+          </dl>
+          <p class="meta after">Studying for: Certified Kubernetes Administrator (CKA), Terraform Associate, AWS Solutions Architect Professional</p>
         </div>
-      </footer>
+      </section>
 
+      <section aria-labelledby="skills">
+        <h2 id="skills">Skills</h2>
+        <div class="body">
+          <dl class="facts">
+            <div><dt>Infrastructure</dt><dd>AWS, Terraform, Ansible, Linux, Docker, Kubernetes</dd></div>
+            <div><dt>Delivery</dt><dd>GitHub Actions, Argo CD, Git, Checkov</dd></div>
+            <div><dt>Monitoring</dt><dd>CloudWatch, Prometheus, Grafana</dd></div>
+            <div><dt>Code</dt><dd>Python, Bash, C++, SQL</dd></div>
+            <div><dt>AI on AWS</dt><dd>Amazon Bedrock, AgentCore</dd></div>
+            <div><dt>Languages</dt><dd>Arabic, English (IELTS Academic 8.0)</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section aria-labelledby="lead">
+        <h2 id="lead">Leadership</h2>
+        <div class="body">
+          <h3>President, AWS Student Builder Group</h3>
+          <p class="meta">Princess Sumaya University for Technology</p>
+          <p>I lead the university's AWS community, run cloud workshops for students and write on <a href="https://builder.aws.com/community/@omaralqinneh?tab=badges">AWS Builder Center</a><span class="print"> (builder.aws.com/community/@omaralqinneh)</span>.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="edu">
+        <h2 id="edu">Education</h2>
+        <div class="body">
+          <h3>B.S. Computer Engineering</h3>
+          <p class="meta">Princess Sumaya University for Technology, expected June 2029</p>
+          <p>Other courses: Red Hat System Administration I (RH124), Artificial Intelligence Fundamentals (Udacity)</p>
+        </div>
+      </section>
     </main>
-  </div>
 
+    <footer class="screen" data-visits hidden>
+      <p><strong id="visitor-count"></strong> visits</p>
+    </footer>
+  </div>
 </body>
 </html>

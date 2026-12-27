@@ -1,0 +1,383 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  One-time setup for a new AWS account. Creates what Terraform and GitHub Actions
+  need before the first deploy: state bucket, DNS zone, GitHub login and roles.
+
+# Why CloudFormation and not Terraform? Terraform needs a state bucket and a login
+# before it can run, so it can't create its own. This file has no state to look after
+# and can be uploaded in the AWS console.
+
+Parameters:
+  DomainName:
+    Type: String
+    Default: omaralqinneh.me
+    Description: Domain of the site, without www.
+  GitHubOwner:
+    Type: String
+    Default: qinneh-dev
+  GitHubOwnerId:
+    Type: String
+    Default: "255218280"
+    Description: "gh api users/OWNER --jq .id"
+  GitHubRepo:
+    Type: String
+    Default: cloud-resume-challenge
+  GitHubRepoId:
+    Type: String
+    Default: "1311530669"
+    Description: "gh api repos/OWNER/REPO --jq .id"
+
+Resources:
+  # ---------- Shared by every project in this account ----------
+
+  StateBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "tfstate-${AWS::AccountId}"
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-state-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 90
+              NewerNoncurrentVersions: 10
+
+  StateBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref StateBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: HttpsOnly
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt StateBucket.Arn
+              - !Sub "${StateBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": "false"
+
+  HostedZone:
+    Type: AWS::Route53::HostedZone
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Name: !Ref DomainName
+
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+
+  # ---------- Resume site ----------
+
+  # The most any role created by the pipeline can ever do. The deploy role is only
+  # allowed to create roles that carry this limit, so it can't give itself more access.
+  ResumeBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: github-resume-boundary
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: dynamodb:UpdateItem
+            Resource: !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/resume-*"
+          - Effect: Allow
+            Action:
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+            Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/resume-*"
+
+  ResumeRead:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: github-resume-read
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: State
+            Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub "${StateBucket.Arn}/resume/terraform.tfstate"
+          - Sid: StateList
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt StateBucket.Arn
+            Condition:
+              StringLike:
+                "s3:prefix": "resume/*"
+          - Sid: SiteBucket
+            Effect: Allow
+            Action:
+              - s3:Get*
+              - s3:List*
+            Resource:
+              - !Sub "arn:aws:s3:::resume-site-${AWS::AccountId}"
+              - !Sub "arn:aws:s3:::resume-site-${AWS::AccountId}/*"
+          - Sid: Named
+            Effect: Allow
+            Action:
+              - dynamodb:Describe*
+              - dynamodb:GetItem
+              - dynamodb:ListTagsOfResource
+              - lambda:Get*
+              - lambda:List*
+              - logs:ListTagsForResource
+              - cloudwatch:DescribeAlarms
+              - cloudwatch:ListTagsForResource
+              - sns:GetTopicAttributes
+              - sns:ListTagsForResource
+              - iam:GetRole
+              - iam:GetRolePolicy
+              - iam:ListRolePolicies
+              - iam:ListAttachedRolePolicies
+              - iam:ListInstanceProfilesForRole
+              - iam:ListRoleTags
+            Resource:
+              - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/resume-*"
+              - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:resume-*"
+              - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/resume-*"
+              - !Sub "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:resume-*"
+              - !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:resume-*"
+              - !Sub "arn:aws:iam::${AWS::AccountId}:role/resume-*"
+          - Sid: Api
+            Effect: Allow
+            Action: apigateway:GET
+            Resource:
+              - !Sub "arn:aws:apigateway:${AWS::Region}::/apis"
+              - !Sub "arn:aws:apigateway:${AWS::Region}::/apis/*"
+              - !Sub "arn:aws:apigateway:${AWS::Region}::/tags/*"
+          - Sid: Zone
+            Effect: Allow
+            Action:
+              - route53:GetHostedZone
+              - route53:ListResourceRecordSets
+              - route53:ListTagsForResource
+            Resource: !Sub "arn:aws:route53:::hostedzone/${HostedZone}"
+          # These services only accept "*" here. All of it is read-only.
+          - Sid: Lookups
+            Effect: Allow
+            Action:
+              - acm:DescribeCertificate
+              - acm:ListTagsForCertificate
+              - cloudfront:DescribeFunction
+              - cloudfront:Get*
+              - cloudfront:List*
+              - logs:DescribeLogGroups
+              - route53:GetChange
+              - route53:ListHostedZones
+              - route53:ListHostedZonesByName
+              - sns:GetSubscriptionAttributes
+            Resource: "*"
+
+  # Pull requests: can compare the code with AWS, can't change anything.
+  PlanRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: github-resume-plan
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOidcProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                "token.actions.githubusercontent.com:aud": sts.amazonaws.com
+                "token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubOwner}@${GitHubOwnerId}/${GitHubRepo}@${GitHubRepoId}:pull_request"
+      ManagedPolicyArns:
+        - !Ref ResumeRead
+
+  # The main branch: can deploy the resume site and nothing else.
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: github-resume-deploy
+      MaxSessionDuration: 7200
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOidcProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                "token.actions.githubusercontent.com:aud": sts.amazonaws.com
+                "token.actions.githubusercontent.com:sub": !Sub "repo:${GitHubOwner}@${GitHubOwnerId}/${GitHubRepo}@${GitHubRepoId}:ref:refs/heads/main"
+      ManagedPolicyArns:
+        - !Ref ResumeRead
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: State
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${StateBucket.Arn}/resume/terraform.tfstate"
+              - Sid: StateLock
+                Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub "${StateBucket.Arn}/resume/terraform.tfstate.tflock"
+              - Sid: Named
+                Effect: Allow
+                Action:
+                  - s3:*
+                  - dynamodb:CreateTable
+                  - dynamodb:DeleteItem
+                  - dynamodb:DeleteTable
+                  - dynamodb:PutItem
+                  - dynamodb:TagResource
+                  - dynamodb:UntagResource
+                  - dynamodb:UpdateContinuousBackups
+                  - dynamodb:UpdateItem
+                  - dynamodb:UpdateTable
+                  - lambda:AddPermission
+                  - lambda:CreateFunction
+                  - lambda:DeleteFunction
+                  - lambda:RemovePermission
+                  - lambda:TagResource
+                  - lambda:UntagResource
+                  - lambda:UpdateFunctionCode
+                  - lambda:UpdateFunctionConfiguration
+                  - logs:CreateLogGroup
+                  - logs:DeleteLogGroup
+                  - logs:PutRetentionPolicy
+                  - logs:TagResource
+                  - logs:UntagResource
+                  - cloudwatch:DeleteAlarms
+                  - cloudwatch:PutMetricAlarm
+                  - cloudwatch:TagResource
+                  - cloudwatch:UntagResource
+                  - sns:CreateTopic
+                  - sns:DeleteTopic
+                  - sns:SetTopicAttributes
+                  - sns:Subscribe
+                  - sns:TagResource
+                  - sns:UntagResource
+                Resource:
+                  - !Sub "arn:aws:s3:::resume-site-${AWS::AccountId}"
+                  - !Sub "arn:aws:s3:::resume-site-${AWS::AccountId}/*"
+                  - !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/resume-*"
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:resume-*"
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/resume-*"
+                  - !Sub "arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:resume-*"
+                  - !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:resume-*"
+              - Sid: Unsubscribe
+                Effect: Allow
+                Action: sns:Unsubscribe
+                Resource: "*"
+              - Sid: Api
+                Effect: Allow
+                Action:
+                  - apigateway:DELETE
+                  - apigateway:PATCH
+                  - apigateway:POST
+                  - apigateway:PUT
+                Resource:
+                  - !Sub "arn:aws:apigateway:${AWS::Region}::/apis"
+                  - !Sub "arn:aws:apigateway:${AWS::Region}::/apis/*"
+                  - !Sub "arn:aws:apigateway:${AWS::Region}::/tags/*"
+              - Sid: Edge
+                Effect: Allow
+                Action:
+                  - cloudfront:CreateDistribution
+                  - cloudfront:CreateFunction
+                  - cloudfront:CreateInvalidation
+                  - cloudfront:CreateOriginAccessControl
+                  - cloudfront:CreateResponseHeadersPolicy
+                  - cloudfront:DeleteDistribution
+                  - cloudfront:DeleteFunction
+                  - cloudfront:DeleteOriginAccessControl
+                  - cloudfront:DeleteResponseHeadersPolicy
+                  - cloudfront:PublishFunction
+                  - cloudfront:TagResource
+                  - cloudfront:UntagResource
+                  - cloudfront:UpdateDistribution
+                  - cloudfront:UpdateFunction
+                  - cloudfront:UpdateOriginAccessControl
+                  - cloudfront:UpdateResponseHeadersPolicy
+                Resource: "*"
+              # CloudFront only accepts certificates from us-east-1.
+              - Sid: Certificate
+                Effect: Allow
+                Action:
+                  - acm:AddTagsToCertificate
+                  - acm:DeleteCertificate
+                  - acm:RemoveTagsFromCertificate
+                  - acm:RequestCertificate
+                  - acm:UpdateCertificateOptions
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    "aws:RequestedRegion": us-east-1
+              # Only the site's own names. Other projects can use the same zone safely.
+              - Sid: Dns
+                Effect: Allow
+                Action: route53:ChangeResourceRecordSets
+                Resource: !Sub "arn:aws:route53:::hostedzone/${HostedZone}"
+                Condition:
+                  "ForAllValues:StringLike":
+                    "route53:ChangeResourceRecordSetsNormalizedRecordNames":
+                      - !Ref DomainName
+                      - !Sub "www.${DomainName}"
+                      - !Sub "_*.${DomainName}"
+              - Sid: BoundedRoles
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRolePolicy
+                  - iam:PutRolePermissionsBoundary
+                  - iam:PutRolePolicy
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/resume-*"
+                Condition:
+                  StringEquals:
+                    "iam:PermissionsBoundary": !Ref ResumeBoundary
+              - Sid: RoleCare
+                Effect: Allow
+                Action:
+                  - iam:DeleteRole
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:UpdateRole
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/resume-*"
+              - Sid: GiveRoleToLambda
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/resume-*"
+                Condition:
+                  StringEquals:
+                    "iam:PassedToService": lambda.amazonaws.com
+
+Outputs:
+  NameServers:
+    Description: Set these four at the domain registrar.
+    Value: !Join [", ", !GetAtt HostedZone.NameServers]
+  StateBucketName:
+    Value: !Ref StateBucket
