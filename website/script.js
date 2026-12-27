@@ -1,44 +1,21 @@
-/* 
-  Visitor Counter API Fetch
-  Connects to AWS API Gateway -> Lambda -> DynamoDB to fetch and increment page views.
-*/
-
-const API_URL = "https://j4r2whrdcd.execute-api.eu-central-1.amazonaws.com/visitors";
-const counterElement = document.getElementById("visitor-count");
-
-async function updateCounter() {
-  if (!counterElement) return;
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
-
+// Adds one visit and shows the total in the footer. If the API can't be reached,
+// the footer and the note that mentions it stay hidden.
+async function countVisit() {
   try {
-    const response = await fetch(API_URL, {
+    const response = await fetch("/api/visitors", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal
+      signal: AbortSignal.timeout(8000),
     });
+    if (!response.ok) throw new Error(`status ${response.status}`);
 
-    if (!response.ok) {
-      throw new Error(`API request failed with status: ${response.status}`);
-    }
+    const { views } = await response.json();
+    if (!Number.isInteger(views)) throw new Error("no count in the response");
 
-    const data = await response.json();
-    const count = Number(data.count || data.visitorCount || data.views);
-
-    if (!Number.isFinite(count)) {
-      throw new Error("API returned an invalid numeric value");
-    }
-
-    
-    counterElement.textContent = count.toLocaleString();
-
+    document.getElementById("visitor-count").textContent = views.toLocaleString("en");
+    document.querySelectorAll("[data-visits]").forEach((el) => { el.hidden = false; });
   } catch (error) {
-    console.warn("Visitor counter fallback triggered:", error.message);
-    counterElement.textContent = "Offline";
-  } finally {
-    clearTimeout(timeoutId);
+    console.warn("Visitor counter unavailable:", error.message);
   }
 }
 
-updateCounter();
+countVisit();

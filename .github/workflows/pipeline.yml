@@ -1,0 +1,179 @@
+# Pull request: check everything and show what would change in AWS.
+# Push to main: check everything, then deploy.
+name: Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Not secrets. AWS only trusts logins that GitHub signs for this repository.
+  AWS_ACCOUNT_ID: "016562943955"
+  AWS_REGION: eu-central-1
+  TERRAFORM_VERSION: "1.17.3"
+
+jobs:
+  test:
+    name: Test and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - run: pip install --quiet -r requirements-dev.txt
+
+      - name: Python lint and tests
+        run: |
+          ruff check .
+          ruff format --check .
+          python -m pytest backend
+
+      - name: Build the website and the PDF
+        run: |
+          domain=$(sed -nE 's/^domain_name *= *"([^"]+)".*/\1/p' infrastructure/site.auto.tfvars)
+          python scripts/build_site.py "$domain"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  scan:
+    name: Check the infrastructure code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Terraform format and syntax
+        working-directory: infrastructure
+        run: |
+          terraform fmt -check -diff
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+
+      - name: Security scan (Checkov)
+        run: pipx run checkov==3.4.18 --config-file .checkov.yaml
+
+  plan:
+    name: Show changes to AWS
+    needs: [test, scan]
+    # Forks and Dependabot don't get an AWS login.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # lets GitHub prove to AWS which repository this is
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/github-resume-plan
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Terraform plan
+        working-directory: infrastructure
+        run: |
+          terraform init -input=false -lockfile=readonly \
+            -backend-config="bucket=tfstate-$AWS_ACCOUNT_ID" -backend-config="region=$AWS_REGION"
+          terraform plan -input=false -lock=false
+
+  deploy:
+    name: Deploy
+    needs: [test, scan]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # One deploy at a time, and never cancel one halfway through.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: website
+          path: dist
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/github-resume-deploy
+          aws-region: ${{ env.AWS_REGION }}
+          role-duration-seconds: 3600
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Terraform apply
+        id: terraform
+        working-directory: infrastructure
+        run: |
+          terraform init -input=false -lockfile=readonly \
+            -backend-config="bucket=tfstate-$AWS_ACCOUNT_ID" -backend-config="region=$AWS_REGION"
+          terraform apply -input=false -auto-approve
+          for name in domain_name site_bucket distribution_id; do
+            echo "$name=$(terraform output -raw "$name")" >> "$GITHUB_OUTPUT"
+          done
+
+      # CloudFront keeps pages until the next deploy (s-maxage). Browsers check for a new
+      # version every time (max-age=0), except for images and the font.
+      - name: Upload the website
+        env:
+          BUCKET: ${{ steps.terraform.outputs.site_bucket }}
+          DISTRIBUTION: ${{ steps.terraform.outputs.distribution_id }}
+        run: |
+          aws s3 sync dist/assets "s3://$BUCKET/assets" --delete --exclude "*.woff2" \
+            --cache-control "public, max-age=604800"
+          aws s3 cp dist/assets "s3://$BUCKET/assets" --recursive --exclude "*" --include "*.woff2" \
+            --content-type font/woff2 --cache-control "public, max-age=604800"
+          aws s3 sync dist "s3://$BUCKET" --delete --exclude "assets/*" \
+            --cache-control "public, max-age=0, s-maxage=31536000, must-revalidate"
+          id=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*" \
+            --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION" --id "$id"
+
+      - name: Check the live site
+        run: scripts/smoke_test.sh "${{ steps.terraform.outputs.domain_name }}"

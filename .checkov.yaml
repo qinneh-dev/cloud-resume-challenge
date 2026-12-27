@@ -1,0 +1,32 @@
+# Any finding that isn't listed here fails the pipeline.
+directory: [.]
+framework: [terraform, cloudformation, github_actions]
+compact: true
+quiet: true
+skip-check:
+  # Costs money or adds parts that a public one-page site doesn't need
+  - CKV_AWS_68 # web application firewall: the API has a rate limit instead
+  - CKV2_AWS_47 # firewall rule for Log4j: nothing here runs Java
+  - CKV_AWS_86 # CloudFront access logs: they'd store visitors' IP addresses
+  - CKV_AWS_76 # API access logs: same reason
+  - CKV_AWS_18 # S3 access logs
+  - CKV_AWS_310 # second origin for failover
+  - CKV_AWS_144 # copy of the site bucket in another Region: git already has the files
+  - CKV2_AWS_62 # S3 event notifications
+  - CKV_AWS_50 # X-Ray tracing for one small function
+  - CKV_AWS_272 # Lambda code signing
+  - CKV_AWS_117 # Lambda in a VPC: it only talks to DynamoDB
+  - CKV_AWS_116 # dead letter queue: only for async calls, this one is synchronous
+  - CKV_AWS_115 # Lambda concurrency limit: the API rate limit already caps it
+  # AWS already encrypts all of this. Own keys cost $1 a month each.
+  - CKV_AWS_26 # SNS
+  - CKV_AWS_119 # DynamoDB
+  - CKV_AWS_145 # S3
+  - CKV_AWS_158 # logs
+  - CKV_AWS_173 # Lambda variables: only a table name
+  # Deliberate
+  - CKV_AWS_309 # the counter API is public, like the page that calls it
+  - CKV_AWS_338 # logs are kept 14 days, not a year
+  - CKV_AWS_374 # the site is open to every country
+  - CKV_AWS_259 # HSTS covers this site only, not future subdomains
+  - CKV_AWS_111 # some CloudFront and ACM actions only accept "*"
